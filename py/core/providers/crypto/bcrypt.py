@@ -1,6 +1,7 @@
 import base64
 import logging
 import os
+import secrets
 from abc import ABC
 from datetime import datetime, timezone
 from typing import Optional, Tuple
@@ -14,7 +15,6 @@ import nacl.utils
 
 from core.base import CryptoConfig, CryptoProvider
 
-DEFAULT_BCRYPT_SECRET_KEY = "wNFbczH3QhUVcPALwtWZCPi0lrDlGV3P1DPRVEQCPbM"  # Replace or load from env or secrets manager
 
 
 class BcryptCryptoConfig(CryptoConfig):
@@ -59,16 +59,12 @@ class BCryptCryptoProvider(CryptoProvider, ABC):
         self.config: BcryptCryptoConfig = config
 
         # Load the secret key for JWT
-        # No fallback defaults: fail if not provided
-        self.secret_key = (
-            config.secret_key
-            or os.getenv("R2R_SECRET_KEY")
-            or DEFAULT_BCRYPT_SECRET_KEY
-        )
+        self.secret_key = config.secret_key or os.getenv("R2R_SECRET_KEY")
         if not self.secret_key:
-            raise ValueError(
-                "No secret key provided for BcryptCryptoProvider."
+            logging.warning(
+                "R2R_SECRET_KEY is not set; generating an ephemeral JWT signing key for this process."
             )
+            self.secret_key = secrets.token_urlsafe(32)
 
     def get_password_hash(self, password: str) -> str:
         # Bcrypt expects bytes
