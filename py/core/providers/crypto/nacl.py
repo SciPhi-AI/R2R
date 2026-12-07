@@ -1,6 +1,7 @@
 import base64
 import logging
 import os
+import secrets
 import string
 from datetime import datetime, timezone
 from typing import Optional, Tuple
@@ -15,7 +16,6 @@ from nacl.pwhash import argon2i
 
 from core.base import CryptoConfig, CryptoProvider
 
-DEFAULT_NACL_SECRET_KEY = "wNFbczH3QhUVcPALwtWZCPi0lrDlGV3P1DPRVEQCPbM"  # Replace or load from env or secrets manager
 
 
 def encode_bytes_readable(random_bytes: bytes, chars: str) -> str:
@@ -54,12 +54,13 @@ class NaClCryptoProvider(CryptoProvider):
         logging.info("Initializing NaClCryptoProvider")
 
         # Securely load the secret key for JWT
-        # Priority: config.secret_key > environment variable > default
-        self.secret_key = (
-            config.secret_key
-            or os.getenv("R2R_SECRET_KEY")
-            or DEFAULT_NACL_SECRET_KEY
-        )
+        # Priority: config.secret_key > environment variable > ephemeral random key
+        self.secret_key = config.secret_key or os.getenv("R2R_SECRET_KEY")
+        if not self.secret_key:
+            logging.warning(
+                "R2R_SECRET_KEY is not set; generating an ephemeral JWT signing key for this process."
+            )
+            self.secret_key = secrets.token_urlsafe(32)
 
     def get_password_hash(self, password: str) -> str:
         password_bytes = password.encode("utf-8")
